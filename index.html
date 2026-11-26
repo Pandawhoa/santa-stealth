@@ -14,9 +14,10 @@
    LAYOUT: 裝置外框 → 分頁與 HUD → 地圖舞台 → 底部按鈕 */
 :root{color-scheme:dark;--bg:#020b05;--case:#1b2a1f;--scr:#03140a;--g:#41ff7e;--g2:rgba(65,255,126,.55);--g3:#145c2c}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%}
+body{position:fixed;inset:0;width:100%}
 body{color:var(--g);font:16px/1.4 "VT323","Noto Sans TC",monospace;user-select:none;-webkit-user-select:none}
-#app{height:100dvh;max-width:560px;margin:0 auto;padding:8px;display:flex;flex-direction:column}
+#app{height:100vh;height:100dvh;max-width:560px;margin:0 auto;padding:8px;display:flex;flex-direction:column}
 .case{flex:1;display:flex;flex-direction:column;background:linear-gradient(#2a3b2e,#141f17);border-radius:18px;padding:8px;box-shadow:inset 0 2px 0 #3c5242,inset 0 -3px 0 #0a120c,0 6px 20px #000}
 .screen{position:relative;flex:1;display:flex;flex-direction:column;background:var(--scr);border-radius:12px;overflow:hidden;box-shadow:inset 0 0 40px #000,inset 0 0 0 2px #0a2a14}
 .screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;background:repeating-linear-gradient(rgba(0,0,0,.28) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.6));animation:flick 4s infinite}
@@ -35,11 +36,11 @@ body{color:var(--g);font:16px/1.4 "VT323","Noto Sans TC",monospace;user-select:n
 #cv{position:absolute;inset:0;width:100%;height:100%}
 .foot{display:flex;gap:8px;align-items:center;padding:6px 10px 8px;border-top:1px solid var(--g3)}
 .hint{flex:1;font:12px/1.4 "Noto Sans TC";color:var(--g2)}
-button{font:inherit;font-size:20px;color:var(--g);background:rgba(65,255,126,.08);border:1px solid var(--g);min-height:44px;padding:4px 14px;text-shadow:0 0 6px var(--g);cursor:pointer}
+button{touch-action:manipulation;font:inherit;font-size:20px;color:var(--g);background:rgba(65,255,126,.08);border:1px solid var(--g);min-height:44px;padding:4px 14px;text-shadow:0 0 6px var(--g);cursor:pointer}
 button:active{background:rgba(65,255,126,.25)}
 button:focus-visible{outline:2px dashed var(--g);outline-offset:2px}
 button:disabled{opacity:.35}
-.ov{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:12px;padding:24px;text-align:center;background:rgba(2,12,6,.9)}
+.ov{touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow-y:auto;gap:12px;padding:24px;text-align:center;background:rgba(2,12,6,.9)}
 .ov[hidden]{display:none}
 .ov h1{margin:0;font:700 30px/1.1 "Noto Sans TC";text-shadow:0 0 10px var(--g);text-wrap:balance}
 .ov .en{font-size:22px;color:var(--g2);letter-spacing:2px}
@@ -121,6 +122,8 @@ button:disabled{opacity:.35}
 <script>
 {
 // ================= 基本設定 =================
+if(!CanvasRenderingContext2D.prototype.roundRect)CanvasRenderingContext2D.prototype.roundRect=function(x,y,w,h,r){r=Math.max(0,Math.min(+r||0,w/2,h/2));
+  this.moveTo(x+r,y);this.arcTo(x+w,y,x+w,y+h,r);this.arcTo(x+w,y+h,x,y+h,r);this.arcTo(x,y+h,x,y,r);this.arcTo(x,y,x+w,y,r);this.closePath()};
 const G='#41ff7e',G2='rgba(65,255,126,.55)',G3='#145c2c',GA=a=>`rgba(65,255,126,${a})`;
 const cv=document.getElementById('cv'),stage=document.getElementById('stage');let ctx=cv.getContext('2d');
 const $=id=>document.getElementById(id);
@@ -167,8 +170,8 @@ function nightConfig(n){
 
 // ================= 隨機生成屋子 =================
 function generate(n,seed){
-  for(let attempt=0;attempt<40;attempt++){const L=tryGenerate(n,seed+attempt*7919);if(L)return L}
-  throw new Error('generation failed')}
+  for(let attempt=0;attempt<200;attempt++){const L=tryGenerate(n,seed+attempt*7919);if(L)return L}
+  return tryGenerate(Math.min(n,5),seed+1)||tryGenerate(1,seed+2)}
 function tryGenerate(n,seed){
   const R=mulberry(seed),ri=(a,b)=>a+Math.floor(R()*(b-a+1)),pick=a=>a[Math.floor(R()*a.length)];
   const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
@@ -303,15 +306,22 @@ function startNight(){
   addFloat(LV.fire.x,LV.fire.y-1,'第 '+RUN.night+' 晚')}
 // ---------- 輸入
 const keys={};let joy=null;
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' '&&state==='play'){throwCookie();e.preventDefault()}if(e.key.startsWith('Arrow'))e.preventDefault()});
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' '&&state==='play'){e.preventDefault();if(!e.repeat)throwCookie()}if(e.key.startsWith('Arrow'))e.preventDefault()});
+// 手機：除了可捲動的結算／標題畫面，其餘觸控一律不捲動網頁、不縮放
+document.addEventListener('touchmove',e=>{if(!e.target.closest('.ov:not([hidden])'))e.preventDefault()},{passive:false});
+for(const ev of['gesturestart','gesturechange','dblclick'])document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+// 切換 App 或視窗失焦時放開所有按鍵與搖桿，避免角色自己一直走
+const releaseAll=()=>{for(const k in keys)keys[k]=false;joy=null};
+addEventListener('blur',releaseAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAll()});
 addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
-stage.addEventListener('pointerdown',e=>{if(state!=='play')return;const r=cv.getBoundingClientRect();joy={id:e.pointerId,bx:e.clientX-r.left,by:e.clientY-r.top,dx:0,dy:0};stage.setPointerCapture(e.pointerId)});
+stage.addEventListener('pointerdown',e=>{if(state!=='play'||joy)return;e.preventDefault();const r=cv.getBoundingClientRect();joy={id:e.pointerId,bx:e.clientX-r.left,by:e.clientY-r.top,dx:0,dy:0};stage.setPointerCapture(e.pointerId)});
 stage.addEventListener('pointermove',e=>{if(!joy||e.pointerId!==joy.id)return;const r=cv.getBoundingClientRect();joy.dx=e.clientX-r.left-joy.bx;joy.dy=e.clientY-r.top-joy.by});
 const endJoy=e=>{if(joy&&e.pointerId===joy.id)joy=null};
 stage.addEventListener('pointerup',endJoy);stage.addEventListener('pointercancel',endJoy);
-$('cookieBtn').addEventListener('click',throwCookie);
-$('start').addEventListener('click',startRun);
-$('again').addEventListener('click',()=>{clearInterval(comm.timer);if(RUN.over)startRun();else{RUN.night++;startNight()}});
+$('cookieBtn').addEventListener('click',e=>{e.currentTarget.blur();throwCookie()});
+$('start').addEventListener('click',e=>{e.currentTarget.blur();startRun()});
+$('again').addEventListener('click',e=>{e.currentTarget.blur();clearInterval(comm.timer);if(RUN.over)startRun();else{RUN.night++;startNight()}});
 const joyR=()=>Math.max(56,ts*2.4);
 const joyCurve=m=>m<0.8?m/0.8*0.55:0.55+(m-0.8)/0.2*0.45;
 const gait=e=>e<0.3?'踮腳':e<0.56?'走':'跑';
@@ -377,7 +387,7 @@ function update(dt){
     else if(dog.st==='patrol'||dog.st==='cookie'){
       if(!dog.path.length){if(dog.st==='patrol'){dog.st='look';dog.look=1.8;dog.base=dog.h}else{dog.st='eat';dog.eat=5;addFloat(dog.x,dog.y,'嚼嚼…')}}
       else moveAlong(dog,(dog.st==='cookie'?1.8:1.0)*LV.cfg.dogSpd,dt)}
-    if(S.grace<=0&&Math.hypot(p.x-dog.x,p.y-dog.y)<0.58){S.cause=dog.st==='eat'?'touchEat':'touch';return failNow('碰！')}}
+    if(S.grace<=0&&!p.hidden&&Math.hypot(p.x-dog.x,p.y-dog.y)<0.58){S.cause=dog.st==='eat'?'touchEat':'touch';return failNow('碰！')}}
   // 家長：半夜起來上廁所（只用看的）
   for(const pa of LV.parents){
     pa.sees=false;
@@ -388,7 +398,7 @@ function update(dt){
     if(pa.st==='go'||pa.st==='back'||pa.st==='wc'){
       const v=seesTarget(pa,PAR_RANGE,PAR_HALF,p);
       if(v.ok){pa.sees=true;detected=true;if(!pa.wasSeen){S.st.parentSeen++;bump(40,'parent');addFloat(pa.x,pa.y-.6,'！？')}bump((30+40*(1-v.d/PAR_RANGE))*dt,'parent');pa.h+=angDiff(pa.h,v.ang)*Math.min(1,dt*3)}
-      if(S.grace<=0&&Math.hypot(p.x-pa.x,p.y-pa.y)<0.6){S.cause='parentTouch';return failNow('撞到了！')}}
+      if(S.grace<=0&&!p.hidden&&Math.hypot(p.x-pa.x,p.y-pa.y)<0.6){S.cause='parentTouch';return failNow('撞到了！')}}
     pa.wasSeen=pa.sees}
   const det=detected||S.burst;if(det&&!S.was.det)S.st.alertEp++;S.was.det=det;
   if(!detected){S.calm+=dt;if(S.calm>1.2)S.alert=Math.max(0,S.alert-10*dt)}
@@ -424,7 +434,7 @@ function finish(win){
   $('rRank').textContent=rank;$('rScore').textContent=score.toLocaleString()+(win&&bonus?'（含加分 '+bonus.toLocaleString()+'）':'');
   $('rTime').textContent=fmt(S.t);$('rPeak').textContent=Math.round(S.peak)+'%';$('rTotal').textContent=RUN.total.toLocaleString();
   $('again').textContent=win?'前往第 '+(RUN.night+1)+' 晚 ▶':'重新開始';
-  if(!win){const b=getBest();if(!b||cleared>b.nights||(cleared===b.nights&&RUN.total>b.total)){try{localStorage.setItem('santaStealthRun',JSON.stringify({nights:cleared,total:RUN.total}))}catch(e){}}}
+  {const b=getBest();if(!b||cleared>b.nights||(cleared===b.nights&&RUN.total>b.total)){try{localStorage.setItem('santaStealthRun',JSON.stringify({nights:cleared,total:RUN.total}))}catch(e){}}}
   const q=roast(win,rank);commStart([q[0],q[1]?'補充分析：'+q[1]:''],!win||rank==='C');
   showBest();$('result').hidden=false}
 
@@ -445,7 +455,7 @@ function circ(x,y,r){ctx.beginPath();ctx.arc(X(x),Y(y),r*ts,0,Math.PI*2)}
 function pen(col,w){ctx.strokeStyle=col;ctx.lineWidth=w||1.5}
 function txt(s,x,y,size,col,al){ctx.font=`${size}px "Noto Sans TC",sans-serif`;ctx.fillStyle=col;ctx.textAlign=al||'center';ctx.fillText(s,x,y)}
 const RNAME={living:'客廳',kid:'小孩房',master:'主臥',bath:'浴室',kitchen:'廚房',hall:'走廊'};
-let cache=null,cacheKey='';
+let cache=null,cacheKey='',cacheDpr=1;
 function drawStatic(){
   ctx.save();ctx.shadowBlur=0;
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){const c=tile(x,y);if(c==='#'||c==='D')continue;
@@ -477,10 +487,11 @@ function stocking(x,y,filled){pen(G,1.5);const a=x-.15,b=y-.45;ctx.beginPath();c
 function person(x,y,h,head){ctx.save();ctx.translate(X(x),Y(y));ctx.rotate(h);pen(G,1.8);ctx.fillStyle='#03140a';
   ctx.beginPath();ctx.ellipse(0,0,ts*.2,ts*.32,0,0,7);ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(ts*.04,0,ts*.14,0,7);ctx.fill();ctx.stroke();
   ctx.beginPath();ctx.moveTo(ts*.2,-ts*.05);ctx.lineTo(ts*.28,0);ctx.lineTo(ts*.2,ts*.05);ctx.stroke();ctx.restore()}
-function cone(a,range,half,bright){ctx.beginPath();ctx.moveTo(X(a.x),Y(a.y));
+function cone(a,range,half,bright){const sb=ctx.shadowBlur;ctx.shadowBlur=0;ctx.beginPath();ctx.moveTo(X(a.x),Y(a.y));
   for(let i=0;i<=20;i++){const an=a.h-half+i/20*half*2;let r=0;while(r<range&&!blockedPt(a.x+Math.cos(an)*r,a.y+Math.sin(an)*r))r+=0.08;ctx.lineTo(X(a.x+Math.cos(an)*r),Y(a.y+Math.sin(an)*r))}
-  ctx.closePath();ctx.fillStyle=bright?GA(.3):GA(.1);ctx.fill();ctx.strokeStyle=bright?G:GA(.4);ctx.lineWidth=1;ctx.stroke()}
-function drawDynamic(){
+  ctx.closePath();ctx.fillStyle=bright?GA(.3):GA(.1);ctx.fill();ctx.strokeStyle=bright?G:GA(.4);ctx.lineWidth=1;ctx.stroke();ctx.shadowBlur=sb}
+let osd=[];
+function drawDynamic(){osd=[];
   const p=S.p,pulse=.45+.35*Math.sin(S.t*4);
   for(const f of FURN)if(f.k==='wardrobe'||f.k==='curtain'||f.k==='coat'){
     const cx=f.x+f.w/2,cy=f.y+f.h/2;if(Math.hypot(p.x-cx,p.y-cy)<1.8&&!p.hidden){ctx.strokeStyle=GA(.5+.4*Math.sin(S.t*6));ctx.lineWidth=1.5;ctx.strokeRect(X(f.x+.04),Y(f.y+.04),f.w*ts-ts*.08,f.h*ts-ts*.08);txt('可躲藏',X(cx),Y(f.y)-3,Math.max(10,ts*.34),G)}}
@@ -525,7 +536,9 @@ function drawDynamic(){
 function offscreen(x,y,label,a0){const W=stage.clientWidth,H=stage.clientHeight,sx=X(x),sy=Y(y),m=22;
   if(sx>0&&sx<W&&sy>0&&sy<H)return;
   const cx=W/2,cy=H/2,a=Math.atan2(sy-cy,sx-cx),k=Math.min((W/2-m)/Math.max(1e-6,Math.abs(Math.cos(a))),(H/2-m)/Math.max(1e-6,Math.abs(Math.sin(a))));
-  const px=cx+Math.cos(a)*k,py=cy+Math.sin(a)*k;
+  let px=cx+Math.cos(a)*k,py=cy+Math.sin(a)*k;const side=Math.abs(Math.cos(a))*(H/2-m)>Math.abs(Math.sin(a))*(W/2-m);
+  // 同一邊緣的提示箭頭錯開，避免文字疊在一起
+  for(let i=0;i<6&&osd.some(q=>Math.hypot(q[0]-px,q[1]-py)<34);i++){if(side)py=Math.min(H-m,py+34);else px=Math.min(W-m,px+44)}osd.push([px,py]);
   ctx.save();ctx.translate(px,py);ctx.rotate(a);ctx.fillStyle=GA(a0);ctx.beginPath();ctx.moveTo(11,0);ctx.lineTo(-6,-8);ctx.lineTo(-6,8);ctx.closePath();ctx.fill();ctx.restore();
   txt(label,px-Math.cos(a)*22,py-Math.sin(a)*22+5,13,GA(a0))}
 function drawSanta(){const p=S.p;
@@ -549,10 +562,11 @@ function render(){const W=stage.clientWidth,H=stage.clientHeight,dpr=devicePixel
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.setTransform(dpr,0,0,dpr,0,0);
   if(!LV||!S)return;
   updCam(W,H);const key='k'+ts+'x'+dpr+'n'+LV.seed;
-  if(key!==cacheKey){cacheKey=key;cache=document.createElement('canvas');cache.width=(COLS+2)*ts*dpr;cache.height=(ROWS+2)*ts*dpr;
-    const c2=cache.getContext('2d');c2.setTransform(dpr,0,0,dpr,0,0);c2.shadowColor=G;c2.shadowBlur=4;
+  if(key!==cacheKey){cacheKey=key;cache=document.createElement('canvas');const cw=(COLS+2)*ts,ch=(ROWS+2)*ts;cacheDpr=Math.min(dpr,Math.sqrt(12e6/(cw*ch)));
+    cache.width=Math.floor(cw*cacheDpr);cache.height=Math.floor(ch*cacheDpr);
+    const c2=cache.getContext('2d');c2.setTransform(cacheDpr,0,0,cacheDpr,0,0);c2.shadowColor=G;c2.shadowBlur=4;
     const sx=ox,sy=oy;ox=ts;oy=ts;ctxSwap(c2,()=>drawStatic());ox=sx;oy=sy}
-  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(cache,Math.round((ox-ts)*dpr),Math.round((oy-ts)*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(cache,Math.round((ox-ts)*dpr),Math.round((oy-ts)*dpr),Math.round(cache.width/cacheDpr*dpr),Math.round(cache.height/cacheDpr*dpr));ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.shadowColor=G;ctx.shadowBlur=4;drawDynamic();
   for(const f of S.floats)txt(f.txt,X(f.x),Y(f.y)-f.t*ts*1.2-ts*.5,Math.max(12,ts*.5),GA(1-f.t/1.3));
   ctx.shadowBlur=0;drawJoy()}
@@ -709,6 +723,7 @@ function roast(win,rank){
 RUN.seed=(Math.random()*1e9)|0;LV=generate(1,RUN.seed);S={t:0,alert:0,peak:0,p:{x:LV.fire.x,y:LV.fire.y,face:0,hidden:false},rings:[],floats:[],thrown:[],prog:0,noise:0,cookies:2};
 for(const d of LV.dogs)d.h=0;for(const pa of LV.parents)pa.st='sleep';
 showBest();resize();requestAnimationFrame(loop);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{cacheKey=''});
 }
 
 </script>
